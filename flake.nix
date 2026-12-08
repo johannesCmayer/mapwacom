@@ -1,7 +1,7 @@
 {
   description = "gsay";
   inputs = {
-    nixpkgs.url = "nixpkgs/nixos-23.11";
+    nixpkgs.url = "nixpkgs/nixos-26.05";
   };
   outputs = { self, nixpkgs }:
     let
@@ -18,13 +18,13 @@
       forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
 
       # Nixpkgs instantiated for supported system types.
-      nixpkgsFor = forAllSystems (system: import nixpkgs { inherit system; overlays = [ self.overlay ]; });
+      nixpkgsFor = forAllSystems (system: import nixpkgs { inherit system; overlays = [ self.overlays.default ]; });
 
     in
 
     {
       # A Nixpkgs overlay.
-      overlay = final: prev: {
+      overlays.default = final: prev: {
 
         mapwacom = with import nixpkgs { system = "x86_64-linux"; }; pkgs.writeShellScriptBin "mapwacom" (builtins.readFile ./mapwacom);
 
@@ -35,10 +35,10 @@
           runtimeInputs = with pkgs; [
             dmenu
             gawk
-            xorg.xrandr
+            xrandr
             gnugrep
             toybox # provides xargs
-            self.packages.${system}.mapwacom
+            self.packages.${pkgs.stdenv.hostPlatform.system}.mapwacom
           ];
 
           text = ''
@@ -52,16 +52,15 @@
       {
         inherit (nixpkgsFor.${system}) mapwacom;
         inherit (nixpkgsFor.${system}) dmenu-mapwacom;
+        default = nixpkgsFor.${system}.dmenu-mapwacom;
       });
 
       nixosModules.default =
         { pkgs, ... }:
         {
-          nixpkgs.overlays = [ self.overlay ];
+          nixpkgs.overlays = [ self.overlays.default ];
 
           #systemd.services = { ... };
         };
-
-      defaultPackage = forAllSystems (system: self.packages.${system}.dmenu-mapwacom);
     };
 }
